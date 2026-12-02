@@ -85,6 +85,22 @@ async function captureLocale(browser, locale) {
   await page.waitForTimeout(400);
   await page.screenshot({ path: path.join(OUT, '05_detail_legendary.png') });
 
+  // 6. Christmas SPECIAL card detail -- unlike HIDDEN above, director
+  // wants this one shown in store marketing (it's a time-limited
+  // Dec 24-25 seasonal card, not a permanent surprise-collectible like
+  // HIDDEN, so spoiling it works as a marketing hook instead of ruining
+  // a real discovery). demo() never produces this card itself (it's
+  // calendar-gated, not in the fixed sample data), so it's injected
+  // directly the same way the in-app debug-only debugPreviewChristmas()
+  // does.
+  await page.evaluate(() => {
+    setTab('cases');
+    state.detailItem = { type: 'CHRISTMAS_SPECIAL', rarity: 'SPECIAL', metrics: {} };
+    render();
+  });
+  await page.waitForTimeout(400);
+  await page.screenshot({ path: path.join(OUT, '06_detail_special.png') });
+
   await page.close();
 }
 
