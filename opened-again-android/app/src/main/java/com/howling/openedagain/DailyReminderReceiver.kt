@@ -76,8 +76,15 @@ class DailyReminderReceiver : BroadcastReceiver() {
         val today = IncidentAnalyzer.localDateKey()
         if (prefs.getString("todays_card_date", null) != today) return null
         val type = prefs.getString("todays_card_type", null) ?: return null
-        val rarity = prefs.getString("todays_card_rarity", null) ?: return null
+        val rawRarity = prefs.getString("todays_card_rarity", null) ?: return null
         val name = INCIDENT_NAMES[type]?.let { (ko, ja) -> if (lang == "ja") ja else ko } ?: return null
+        // v0.150: director caught the same bare-rarity-name gap in the
+        // share card's badge (ShareCardRenderer.kt) -- this notification
+        // text had it too. index.html's label is `opal?'HIDDEN
+        // 02':'HIDDEN 01'` for HIDDEN (CardStyle.isOpalHidden() == type ==
+        // HIDDEN_NIGHT_ACTIVITY); this just showed the bare "HIDDEN" with
+        // no suffix.
+        val rarity = if (rawRarity == "HIDDEN") (if (type == "HIDDEN_NIGHT_ACTIVITY") "HIDDEN 02" else "HIDDEN 01") else rawRarity
         return if (lang == "ja") "本日の事件: ${name}（${rarity}）お確かめください。"
         else "오늘의 사건: ${name} (${rarity} 등급) — 확인해보세요!"
     }
@@ -104,7 +111,13 @@ class DailyReminderReceiver : BroadcastReceiver() {
             "DIGITAL_LOST" to ("디지털 미아" to "デジタル迷子"),
             "DAWN_SURVIVOR" to ("새벽 생존자" to "夜明けの生存者"),
             "HIDDEN_LOOP" to ("무한루프" to "無限ループ"),
-            "HIDDEN_NIGHT_ACTIVITY" to ("미확인 야간 활동" to "未確認夜間活動")
+            "HIDDEN_NIGHT_ACTIVITY" to ("미확인 야간 활동" to "未確認夜間活動"),
+            // v0.150: this map's own doc comment says to update it whenever
+            // a new IncidentType is added -- missed when CHRISTMAS_SPECIAL
+            // was added, so a notification firing on the one day it could
+            // ever be "today's card" would have silently fallen through to
+            // the generic body instead of naming it.
+            "CHRISTMAS_SPECIAL" to ("굴뚝 침입 사건" to "煙突侵入事件")
         )
     }
 }
