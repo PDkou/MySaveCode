@@ -116,7 +116,7 @@ class ShareCardRenderer(private val context: Context) {
         val outerBottom = if (format == Format.STORY) format.height - 330f else format.height - 50f
         val rect = cardAlignedRect(margin, outerTop, format.width - margin, outerBottom)
 
-        drawTcgCard(c, paint, rect, incident, title, detail, punchline, lang)
+        drawTcgCard(c, paint, rect, incident, title, detail, punchline, lang, opal)
         return bitmap
     }
 
@@ -161,7 +161,8 @@ class ShareCardRenderer(private val context: Context) {
         title: String,
         stat: String,
         quote: String,
-        lang: String
+        lang: String,
+        opal: Boolean
     ) {
         val rarity = incident.rarity
         val pal = CardStyle.tcgPalette(rarity)
@@ -243,7 +244,14 @@ class ShareCardRenderer(private val context: Context) {
             typeface = sansBoldTypeface
             textSize = s(22f)
         }
-        val labelText = rarity.name
+        // v0.150: director caught a native/web parity gap by comparing a
+        // shared PNG against the same incident's in-app detail view --
+        // index.html's own label is `opal?'HIDDEN 02':'HIDDEN 01'` for
+        // HIDDEN (distinguishing the two visual sub-families, see
+        // CardStyle.isOpalHidden's own doc), but this just used the bare
+        // `rarity.name` ("HIDDEN", no suffix) since `opal` was computed in
+        // render() and never threaded through to here.
+        val labelText = if (rarity == Rarity.HIDDEN) (if (opal) "HIDDEN 02" else "HIDDEN 01") else rarity.name
         val lw = rarityTextPaint.measureText(labelText)
         val chip = RectF(sx(CardLayout.HEADER.left + 26f), sy(CardLayout.HEADER.top + 15f), sx(CardLayout.HEADER.left + 26f) + lw + s(20f), sy(CardLayout.HEADER.top + 15f) + s(26f))
         val chipRadius = s(13f)
