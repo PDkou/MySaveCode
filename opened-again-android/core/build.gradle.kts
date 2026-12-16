@@ -10,3 +10,14 @@ plugins { kotlin("jvm") }
 // on every `core` type referenced from :app (AppUsageEvent, DetectedIncident,
 // IncidentType, Rarity, DailyUsageSummary, ...).
 kotlin { jvmToolchain(17) }
+
+// v0.150: DetectorRegression.kt/DetectorSmoke.kt used to be plain main()
+// functions with zero test-framework annotations -- `gradle :core:test`
+// happily compiled them but never actually executed a single check()
+// inside them (confirmed by reproducing the test task in isolation: it
+// reported "0 tests, 0 failures" every time). kotlin("test") resolves to
+// kotlin-test-junit (JUnit4) for a plain kotlin("jvm") module with no
+// further config needed -- no useJUnitPlatform() call required.
+dependencies {
+    testImplementation(kotlin("test"))
+}

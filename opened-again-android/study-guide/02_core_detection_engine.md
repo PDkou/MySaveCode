@@ -167,52 +167,60 @@ foreground에 잡혀서, 2개 앱 패턴이 실제론 "앱 A → 런처 → 앱 
 > 밀어낼 수 없다(단, "그 등급이 실제로 감지됐을 때"만 — 캡은 상한선이지
 > 보장이 아니다).
 
-## 2.6 ⚠ 실제로 검증해 본 결과: `core` 테스트가 CI에서 돌지 않는다
+## 2.6 (v0.150에서 수정됨) `core` 테스트가 한동안 CI에서 전혀 돌지 않고 있었다
 
-이 문서를 쓰면서 **직접 Gradle로 재현해 확인**한, 레포 문서들(과거
-`releases/MANIFEST.md`/`docs/DEVELOPMENT_HISTORY.md`의 여러 항목 포함)의
-암묵적 전제와 다른 사실이 하나 있다:
+이 문서 초안을 쓰던 중 직접 Gradle로 재현해서 발견하고, 같은 작업에서
+바로 고친 이슈를 기록으로 남긴다 — 레포 문서들(과거
+`releases/MANIFEST.md`/`docs/DEVELOPMENT_HISTORY.md`의 여러 항목 포함)이
+암묵적으로 전제하던 것과 실제 동작이 달랐다:
 
-> **`gradle :core:test`는 `DetectorRegression.kt`/`DetectorSmoke.kt`의
-> `check()` 로직을 전혀 실행하지 않는다.**
+> `gradle :core:test`는 `DetectorRegression.kt`/`DetectorSmoke.kt`의
+> `check()` 로직을 전혀 실행하지 않고 있었다.
 
-이유: 이 두 파일은 `@Test`/JUnit 애노테이션이 전혀 없는 **평범한
-`main()` 함수**다. `core/build.gradle.kts`엔 JUnit 의존성도, 커스텀 테스트
-태스크도 없다. Gradle의 표준 `test` 태스크는 인식 가능한 테스트
-프레임워크(JUnit4/5 등)로 애노테이션된 것만 실행하므로, 이 파일들은
-**컴파일만 되고 절대 실행되지 않는다.**
+이유: 두 파일이 `@Test`/JUnit 애노테이션이 전혀 없는 평범한 `main()`
+함수였기 때문. `core/build.gradle.kts`엔 테스트 프레임워크 의존성이
+아예 없었고, Gradle의 표준 `test` 태스크는 인식 가능한 프레임워크로
+애노테이션된 것만 실행하므로 이 두 파일은 컴파일만 되고 절대 실행되지
+않는 상태였다.
 
-**직접 검증한 방법**: `core/`를 격리된 standalone Gradle 프로젝트로
-복사해서(네트워크 정책상 리포 루트에서 바로 `gradle :core:test`를 돌리면
+검증한 방법: `core/`를 격리된 standalone Gradle 프로젝트로 복사해서
+(네트워크 정책상 리포 루트에서 바로 `gradle :core:test`를 돌리면
 `com.android.application` 플러그인 해석에 `dl.google.com`이 필요해 막힘)
-`gradle test`를 실행 → **"0 tests, 0 failures"**로 성공 처리됨을 확인.
+`gradle test`를 실행 → "0 tests, 0 failures"로 성공 처리됨을 확인.
 그 다음 `JavaExec` 태스크를 임시로 추가해 `DetectorRegression.main()`/
-`DetectorSmokeKt.main()`을 직접 호출해봤다:
+`DetectorSmokeKt.main()`을 직접 호출해봤더니, `DetectorSmoke`는 통과했지만
+`DetectorRegression`은 `testHiddenLoop()`에서 실패했다 — 그 시나리오
+(a/b/a/b/a/b/a, 전환 6회)가 이 문서 2.3절의 `hiddenLoopSwitches` 현재
+기본값(12)을 만족 못 했다(이 테스트가 작성된 뒤 실제 임계값이 6→12로
+올라갔는데 테스트 데이터가 갱신되지 않았던 것). 나머지 4개 체크는 전부
+통과.
 
-- `DetectorSmoke`: **통과**.
-- `DetectorRegression`: **`testHiddenLoop()`에서 실패** (`Check failed`,
-  line 62). 그 시나리오(a/b/a/b/a/b/a, 전환 6회)는 이 문서 2.3절의
-  `hiddenLoopSwitches` 현재 기본값(12)을 만족 못 함 — 이 테스트가
-  작성된 뒤 실제 임계값이 6→12로 올라갔는데, 테스트 데이터는 갱신되지
-  않은 것으로 보임. 나머지 3개 체크(`testSameAppActivityMerge`,
-  `testUnlockGapRarity`, `testPatrol`, `testDailySummary`)는 개별로
-  확인했을 때 전부 통과.
+이게 왜 중요했는가: 이 발견 이전엔 "core의 자체 단위 테스트가
+통과했다"는 문장이 CI 성공과 함께 여러 번 언급됐는데, 그건 "컴파일이
+성공했다"는 뜻이었을 뿐 "검증 로직이 실행되어 통과했다"는 뜻이
+아니었다. `Rarity.SPECIAL`을 enum 끝에 추가하는 것처럼 ordinal 비교에
+민감한 변경을 할 때도, 그 상태로는 `DetectorRegression`이 실제로 그
+비교를 재검증해주지 않고 있었다.
 
-**이게 왜 중요한가**: 이 세션(그리고 그 이전 기록들)에서 "`core`의 자체
-단위 테스트가 통과했다"는 문장이 여러 번 CI 성공과 함께 언급됐는데, 그건
-**"컴파일이 성공했다"는 뜻이지 "검증 로직이 실행되어 통과했다"는 뜻이
-아니었다.** `Rarity.SPECIAL`을 enum 끝에 추가하는 작업처럼 ordinal
-비교에 민감한 변경을 할 때, 지금 이 상태로는 **`DetectorRegression`이
-실제로 그 ordinal 비교를 재검증해주지 않는다** — 컴파일만 깨지지 않으면
-조용히 넘어간다.
+고친 내용 (`core/build.gradle.kts` + 두 파일):
+- `core/build.gradle.kts`에 `testImplementation(kotlin("test"))` 추가 —
+  일반 `kotlin("jvm")` 모듈에서 `kotlin("test")`는 별다른 설정 없이도
+  JUnit4 기반(`kotlin-test-junit`)으로 해석되므로 `useJUnitPlatform()`
+  호출조차 필요 없었다.
+- `DetectorRegression.kt`: `object` + `@JvmStatic fun main()`을
+  `class DetectorRegressionTest`로 바꾸고, 각 `private fun test*()`를
+  공개 `@Test fun ...()`로 전환(로직/`check()` 그대로).
+- `DetectorSmoke.kt`: 최상위 `fun main()`을
+  `class DetectorSmokeTest { @Test fun detectsReentryAndReturnToStart() }`로
+  전환.
+- `testHiddenLoop()`의 시나리오를 7개 방문(전환 6회) → 14개 방문(전환
+  13회)으로 늘려서, 실제 임계값(12)을 경계선 아슬아슬하게가 아니라
+  여유 있게 넘기도록 갱신. 방문 간격은 그대로라 윈도우(5분) 안에도
+  충분히 들어간다(13×5초+4초=69초).
 
-> **이건 단순 문서 작업 중에 발견한 진짜 이슈다.** 고치려면: (a)
-> `core/build.gradle.kts`에 JUnit(또는 kotlin.test) 의존성을 추가하고
-> 두 파일을 `@Test` 함수로 바꾸거나, (b) 최소한 CI 워크플로에 이
-> `main()`들을 명시적으로 실행하는 단계를 추가해야 한다. 그리고
-> `testHiddenLoop()`의 시나리오를 전환 12회 이상으로 갱신해야 실제로
-> 통과하는 테스트가 된다. **이 문서 작성 과정에서 발견만 했을 뿐, 아직
-> 고치지 않았다** — director에게 별도로 보고.
+재검증: 같은 standalone 복사본에 이 변경을 전부 적용하고 `gradle
+test`를 다시 실행 → "6 tests, 0 failures"(`DetectorRegressionTest` 5개
++ `DetectorSmokeTest` 1개) 확인 후, 실제 레포 파일에 동일하게 반영.
 
 ## 2.7 `IncidentCatalog` — "존재하는 모든 사건 타입" 목록
 

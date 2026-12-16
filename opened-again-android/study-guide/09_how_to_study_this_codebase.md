@@ -78,14 +78,19 @@ INCIDENT_NAMES`, index.html의 `ICON_FOR`/`SCENE_MARK_KEY` 등)는
 3. **"JS/Kotlin 두 벌 구현 중 한쪽만 고침"** — 카드 디자인이나 텍스트를
    바꿀 때 `index.html` 쪽만 고치고 `ShareCardRenderer.kt`/
    `CardStyle.kt` 쪽을 안 맞추는 식(또는 그 반대).
-4. **"테스트가 실제로 안 돌고 있다는 걸 모르고 넘어감"** —
-   `02_core_detection_engine.md` 2.6절 참고: `gradle :core:test`가
-   `DetectorRegression`/`DetectorSmoke`를 **전혀 실행하지 않는다**
-   (JUnit 애노테이션이 없는 평범한 `main()` 함수라서). 직접 실행해보면
-   `DetectorRegression`의 `testHiddenLoop()`가 **현재 실패 중**이다
-   (시나리오의 전환 수(6)가 지금 임계값(12)에 못 미침). "CI가 그린이니
-   테스트도 통과했을 것"이라고 가정하지 말 것 — **그린은 컴파일 성공을
-   뜻할 뿐, 이 두 파일의 검증 로직이 실행됐다는 뜻이 아니다.**
+4. **"테스트가 실제로 도는지 확인 안 하고 넘어감"** —
+   `02_core_detection_engine.md` 2.6절 참고: 이 레포도 한동안
+   `gradle :core:test`가 `DetectorRegression`/`DetectorSmoke`를 **전혀
+   실행하지 않고** 컴파일만 하고 있었다(JUnit 애노테이션이 없는 평범한
+   `main()` 함수였어서) — 그 사이 `testHiddenLoop()`의 시나리오가 실제
+   임계값과 어긋나 실패 상태로 방치되고 있었는데도 CI는 계속 그린이었다.
+   v0.150에서 둘 다 고쳤지만(진짜 `@Test` 클래스로 전환 + 시나리오
+   갱신), 교훈은 일반적이다 — **"CI가 그린"과 "테스트 검증 로직이
+   실제로 실행됐다"는 서로 다른 주장이다.** 새 테스트 파일을 추가하거나
+   테스트 프레임워크 설정을 건드렸다면, 테스트 리포트
+   (`build/reports/tests/.../index.html`)를 열어 "몇 개의 테스트가
+   실행됐는지" 숫자를 직접 확인하는 습관을 들일 것 — 0이어도 빌드
+   자체는 성공으로 끝날 수 있다.
 5. **"실기기에서만 드러나는 레이아웃/권한 버그"** — 뒤로가기 버튼
    처리, 배너 광고의 세이프에어리어 인셋, `UsageEvents.KEYGUARD_HIDDEN`
    이벤트의 불안정한 전달 등. 이 샌드박스엔 안드로이드 에뮬레이터가
