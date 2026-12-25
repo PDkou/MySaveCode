@@ -51,8 +51,8 @@ android {
         applicationId = "com.howlingcreativestudio.openedagain"
         minSdk = 29
         targetSdk = 36
-        versionCode = 150
-        versionName = "1.0.3"
+        versionCode = 151
+        versionName = "1.0.4"
     }
 
     buildTypes {
